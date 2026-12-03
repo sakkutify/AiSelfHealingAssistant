@@ -1232,9 +1232,6 @@ function bucketData(list) {
 }
 
 function renderDashCharts() {
-  const theme = getComputedStyle(document.documentElement);
-  const chartGridColor = theme.getPropertyValue('--border').trim();
-  const chartTextColor = theme.getPropertyValue('--muted').trim();
   const list = applyTimeRange(dashVisible());
   const buckets = bucketData(list);
   const { fmt }  = bucketConfig();
@@ -1309,6 +1306,9 @@ function renderDashCharts() {
 }
 
 function makeDashChart(id, labels, datasets) {
+  const theme = getComputedStyle(document.documentElement);
+  const chartGridColor = theme.getPropertyValue('--border').trim();
+  const chartTextColor = theme.getPropertyValue('--muted').trim();
   if (dashCharts[id]) dashCharts[id].destroy();
   const canvas = document.getElementById(id);
   if (!canvas) return;
@@ -1319,8 +1319,8 @@ function makeDashChart(id, labels, datasets) {
       responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
       interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false },
-        tooltip: { backgroundColor: '#fff', borderColor: '#ddd', borderWidth: 1,
-                   titleColor: '#333', bodyColor: '#555', padding: 8 } },
+        tooltip: { backgroundColor: theme.getPropertyValue('--surface').trim(), borderColor: chartGridColor, borderWidth: 1,
+                   titleColor: theme.getPropertyValue('--text').trim(), bodyColor: chartTextColor, padding: 8 } },
       scales: {
         x: { grid: { color: chartGridColor }, ticks: { color: chartTextColor, maxTicksLimit: 8, maxRotation: 0 } },
         y: { grid: { color: chartGridColor }, ticks: { color: chartTextColor, precision: 0 }, beginAtZero: true },
