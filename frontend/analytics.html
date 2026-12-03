@@ -83,8 +83,10 @@
   .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
 </style>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/theme.js"></script>
 </head>
-<body>
+<body class="analytics-page">
 
 <!-- Nav -->
 <nav class="nav">
@@ -95,6 +97,7 @@
   <a class="nav-tab" href="/">Incidents</a>
   <a class="nav-tab active" href="/analytics">Analytics</a>
   <div class="nav-right">
+    <button class="theme-toggle" type="button" data-theme-toggle>Dark mode</button>
     <span class="refresh-badge" id="refresh-badge">● Loading…</span>
     <button onclick="loadData()" style="padding:4px 12px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;">↺ Refresh</button>
   </div>
@@ -205,8 +208,6 @@
 
 <script>
 const API = '';
-Chart.defaults.color = '#8b949e';
-Chart.defaults.borderColor = '#30363d';
 Chart.defaults.font.family = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
 Chart.defaults.font.size = 11;
 
@@ -288,6 +289,9 @@ async function loadData() {
 
 function renderAll() {
   if (!rawData) return;
+  const theme = getComputedStyle(document.documentElement);
+  Chart.defaults.color = theme.getPropertyValue('--muted').trim();
+  Chart.defaults.borderColor = theme.getPropertyValue('--border').trim();
   renderKPIs();
   renderTimeline();
   renderBlast();
@@ -468,7 +472,7 @@ function makeChart(id, type, labels, datasets, extraOpts = {}) {
       maintainAspectRatio: false,
       animation: { duration: 300 },
       plugins: {
-        legend: { labels: { color: '#8b949e', boxWidth: 12, padding: 12 } },
+        legend: { labels: { color: Chart.defaults.color, boxWidth: 12, padding: 12 } },
         tooltip: {
           backgroundColor: '#21262d',
           borderColor: '#30363d',
@@ -485,6 +489,8 @@ function makeChart(id, type, labels, datasets, extraOpts = {}) {
     },
   });
 }
+
+window.addEventListener('healer:themechange', renderAll);
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 loadData();
