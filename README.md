@@ -63,6 +63,19 @@ Open the dashboard at **http://localhost:8001**
 - Claude returns: root cause, blast radius (LOW / MEDIUM / HIGH / CRITICAL), fix suggestion, and PR description
 - Results stream live to the dashboard via WebSocket
 
+## GitHub incident reports
+
+For a single service, set these environment variables in Render or your local environment:
+
+```dotenv
+TARGET_URL=https://hackathonps.onrender.com
+TARGET_REPO=https://github.com/sakkutify/HackathonPS
+```
+
+Set `GITHUB_TOKEN` as a secret for a GitHub credential with Contents and Pull requests write access to the target repository. For multiple services, include a GitHub repository in each applicable `SERVICES` entry. The repo mapping alone does not enable GitHub writes.
+
+Healer creates a PR with a Markdown incident report and suggested remediation. Use write credentials only on a deployment with access restricted to trusted operators.
+
 ## API Endpoints
 
 | Method | Path | Description |

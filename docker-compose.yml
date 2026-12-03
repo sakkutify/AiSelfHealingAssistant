@@ -6,6 +6,8 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - TARGET_URL=${TARGET_URL:-http://host.docker.internal:8080}
+      - TARGET_REPO=${TARGET_REPO:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - POLL_INTERVAL=${POLL_INTERVAL:-30}
       - DB_PATH=/data/healer.db
     volumes:

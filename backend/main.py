@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -147,7 +148,7 @@ async def _create_pr_for_incident(incident_id: int, incident_data: dict, repo_ur
         pr_status=result["pr_status"],
         pr_url=result.get("pr_url"),
         pr_number=result.get("pr_number"),
-        pr_branch=result.get("pr_branch"),
+        pr_branch=result.get("branch"),
     )
 
     if result.get("error"):
@@ -159,7 +160,7 @@ async def _create_pr_for_incident(incident_id: int, incident_data: dict, repo_ur
         "pr_status": result["pr_status"],
         "pr_url": result.get("pr_url"),
         "pr_number": result.get("pr_number"),
-        "pr_branch": result.get("pr_branch"),
+        "pr_branch": result.get("branch"),
     })
 
 
@@ -390,6 +391,9 @@ async def websocket_endpoint(websocket: WebSocket):
 # ── Static frontend ───────────────────────────────────────────────────────────
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..", "frontend")
+ASSETS_DIR = os.path.join(FRONTEND_DIR, "assets")
+if os.path.isdir(ASSETS_DIR):
+    app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
 
 @app.get("/")
 async def serve_dashboard():

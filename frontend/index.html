@@ -4,13 +4,16 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Healer — AI Self-Healing Incident Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <style>
   :root {
     --bg: #0d1117; --surface: #161b22; --surface2: #21262d; --border: #30363d;
     --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
-    --green: #3fb950; --yellow: #d29922; --red: #f85149; --purple: #bc8cff;
-    --critical: #f85149; --high: #f0883e; --medium: #d29922; --low: #3fb950;
+    --green: #7058c4; --yellow: #d29922; --red: #f85149; --purple: #bc8cff;
+    --critical: #f85149; --high: #f0883e; --medium: #d29922; --low: #7058c4;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size: 14px; min-height: 100vh; }
@@ -18,7 +21,7 @@
   /* Header */
   .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
   .header-brand { display: flex; align-items: center; gap: 10px; }
-  .header-brand .logo { width: 28px; height: 28px; background: linear-gradient(135deg,#58a6ff,#bc8cff); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; }
+  .header-brand .logo { display: grid; place-items: center; flex: none; }
   .header-brand h1 { font-size: 18px; font-weight: 600; }
   .header-brand span { color: var(--muted); font-size: 13px; }
   .header-status { display: flex; align-items: center; gap: 12px; }
@@ -71,7 +74,7 @@
   .fchip.on.CRITICAL { background: rgba(248,81,73,.15); color: var(--critical); border-color: var(--critical); }
   .fchip.on.HIGH { background: rgba(240,136,62,.15); color: var(--high); border-color: var(--high); }
   .fchip.on.MEDIUM { background: rgba(210,153,34,.15); color: var(--medium); border-color: var(--medium); }
-  .fchip.on.LOW { background: rgba(63,185,80,.15); color: var(--low); border-color: var(--low); }
+  .fchip.on.LOW { background: rgba(98,81,178,.15); color: var(--low); border-color: var(--low); }
   .fchip.on.ERROR { background: rgba(248,81,73,.1); color: var(--critical); border-color: rgba(248,81,73,.4); }
   .fchip.on.WARN { background: rgba(210,153,34,.1); color: var(--medium); border-color: rgba(210,153,34,.4); }
   .fchip.on.INFO { background: rgba(88,166,255,.1); color: var(--accent); border-color: rgba(88,166,255,.4); }
@@ -103,7 +106,7 @@
   .badge.CRITICAL { background: rgba(248,81,73,.15); color: var(--critical); border: 1px solid rgba(248,81,73,.3); }
   .badge.HIGH { background: rgba(240,136,62,.15); color: var(--high); border: 1px solid rgba(240,136,62,.3); }
   .badge.MEDIUM { background: rgba(210,153,34,.15); color: var(--medium); border: 1px solid rgba(210,153,34,.3); }
-  .badge.LOW { background: rgba(63,185,80,.15); color: var(--low); border: 1px solid rgba(63,185,80,.3); }
+  .badge.LOW { background: rgba(98,81,178,.15); color: var(--low); border: 1px solid rgba(98,81,178,.3); }
   .badge.resolved { background: rgba(139,148,158,.1); color: var(--muted); border: 1px solid var(--border); }
 
   /* Stats bar */
@@ -235,9 +238,9 @@
   .dash-badge.CRITICAL { background: #fdecea; color: #c62828; }
   .dash-badge.HIGH     { background: #fff3e0; color: #e65100; }
   .dash-badge.MEDIUM   { background: #fff9c4; color: #f57f17; }
-  .dash-badge.LOW      { background: #e8f5e9; color: #2e7d32; }
+  .dash-badge.LOW      { background: #eeebff; color: #5145b4; }
   .dash-badge.resolved { background: #f5f5f5; color: #9e9e9e; }
-  .dash-pr-link { color: #2e7d32; font-size: 11px; text-decoration: none; }
+  .dash-pr-link { color: #5145b4; font-size: 11px; text-decoration: none; }
   .dash-pr-link:hover { text-decoration: underline; }
   .dash-empty-row td { text-align: center; padding: 24px; color: #aaa; font-size: 13px; }
   .dash-tr-chips { display: flex; gap: 3px; padding: 0 0 8px; }
@@ -248,23 +251,174 @@
 
   /* PR status */
   .pr-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; }
-  .pr-badge.created { background: rgba(63,185,80,.15); color: var(--green); border: 1px solid rgba(63,185,80,.3); }
+  .pr-badge.created { background: rgba(98,81,178,.15); color: var(--green); border: 1px solid rgba(98,81,178,.3); }
   .pr-badge.pending { background: rgba(210,153,34,.1); color: var(--yellow); border: 1px solid rgba(210,153,34,.3); }
   .pr-badge.failed  { background: rgba(248,81,73,.1);  color: var(--red);    border: 1px solid rgba(248,81,73,.3); }
-  .rca-box.github { border-left: 3px solid var(--green); }
+  .rca-box.github { border-left: 3px solid var(--green); background: #f2efff; }
   .pr-link { color: var(--green); text-decoration: none; font-weight: 600; }
   .pr-link:hover { text-decoration: underline; }
+
+  /* Dashboard theme */
+  :root {
+    --bg: #eef0f8; --surface: #fdfdff; --surface2: #eff0fb; --border: #dcdff0;
+    --text: #202441; --muted: #5b6380; --accent: #5145b4;
+    --green: #5145b4; --yellow: #8b570c; --red: #a63239; --purple: #674098;
+    --critical: #a63239; --high: #a04320; --medium: #8b570c; --low: #5145b4;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  body { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
+  .header { --muted: #dce1fc; min-height: 72px; padding: 12px 28px; background: #1b2042; color: #f4f5ff; border-color: #353c68; }
+  .header-brand { gap: 12px; }
+  .header-brand .logo {
+    position: relative;
+    display: block;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border: 1px solid #7869bb;
+    border-radius: 13px;
+    background: #3b3267;
+  }
+  .header-brand .doctor-face {
+    position: absolute;
+    z-index: 2;
+    inset: 5px 10px auto;
+    height: 21px;
+    border: 2px solid #e1d9ff;
+    border-radius: 9px 9px 7px 7px;
+    background:
+      radial-gradient(circle at 6px 7px, #d0baff 0 1.5px, transparent 2px),
+      radial-gradient(circle at 15px 7px, #d0baff 0 1.5px, transparent 2px),
+      linear-gradient(#917dca, #917dca) center 12px / 5px 1px no-repeat,
+      #291f4b;
+    box-shadow: -4px 2px 0 -2px #9e8bdc, 4px 2px 0 -2px #9e8bdc;
+  }
+  .header-brand .doctor-coat {
+    position: absolute;
+    inset: 24px 4px -1px;
+    border-radius: 12px 12px 2px 2px;
+    background: #f4f0ff;
+  }
+  .header-brand .doctor-coat::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #c9b9f5;
+    clip-path: polygon(22% 0, 50% 32%, 78% 0, 85% 13%, 67% 53%, 50% 40%, 33% 53%, 15% 13%);
+  }
+  .header-brand .doctor-stethoscope {
+    position: absolute;
+    z-index: 3;
+    top: 25px;
+    left: 10px;
+    width: 14px;
+    height: 12px;
+    border: 2px solid #503b87;
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+  }
+  .header-brand .doctor-stethoscope::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 5px;
+    width: 13px;
+    height: 7px;
+    border: solid #503b87;
+    border-width: 0 2px 2px 2px;
+    border-radius: 0 0 7px 7px;
+  }
+  .header-brand .doctor-stethoscope::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 16px;
+    width: 6px;
+    height: 6px;
+    border: 2px solid #503b87;
+    border-radius: 50%;
+    background: #d1baff;
+  }
+  .header-brand h1 { font-size: 22px; letter-spacing: -.045em; font-weight: 700; }
+  .header-brand #header-sub, .header-status .target-health { color: #dce1fc; }
+  .header .btn, .header .conn-badge { border-color: #565d8d; color: #eef1ff; background: #292f56; }
+  .header .conn-badge.live { color: #d7ceff; }
+  .header .analytics-link { margin-left: 12px; text-decoration: none; }
+  .header .analytics-link:hover { background: #383e71; }
+  .header .btn.primary { background: #d7ceff; color: #25214c; border-color: #d7ceff; }
+  .header .btn.primary:hover { background: #e9e4ff; }
+  .btn { border-radius: 8px; }
+  .btn:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #6750ca; outline-offset: 3px; }
+  .layout { grid-template-columns: 274px minmax(0, 1fr); height: calc(100dvh - 72px); }
+  .sidebar { background: #f6f7ff; }
+  .service-tabs, .filter-toolbar { background: transparent; padding-left: 16px; padding-right: 16px; }
+  .sidebar-header, .group-header, .incident-item { padding-left: 16px; padding-right: 16px; }
+  .group-header { background: #eaecf9; }
+  .incident-item.active { border-color: var(--accent); background: #e7e4fb; }
+  .incident-item .trace, .dash-table td.trace, .detail-header .sub { font-family: var(--mono); }
+  .main { padding: 24px clamp(20px, 2.5vw, 36px); }
+  .overview-title { font-size: clamp(29px, 3.4vw, 46px); line-height: 1.05; letter-spacing: -.065em; margin: 0 0 20px; }
+  .stats-bar { margin-bottom: 16px; }
+  .stat-card { border-radius: 14px; padding: 14px 16px 17px; }
+  .stat-card.total { background: #313369; border-color: #313369; }
+  .stat-card.total .label { color: #e5e3ff; }
+  .stat-card.total .value { color: #d7ceff; }
+  .stat-card .value { font-size: 36px; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+  .dash-panel, .rca-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  .dash-top { padding: 15px 18px 4px; }
+  .dash-top-left h2 { color: var(--text); font-size: 20px; letter-spacing: -.04em; }
+  .dash-top-left p, .dash-stat .lbl, .dash-stab, .dash-tr, .dash-checkbox, .dash-legend-item { color: var(--muted); }
+  .dash-chart-title { color: var(--text); font-weight: 700; }
+  .dash-chart-hdr { gap: 8px; }
+  .dash-chart-stats, .dash-chart-legend { flex-wrap: wrap; gap: 8px; }
+  .dash-chart-card { min-width: 0; }
+  .dash-svc-btn.active, .dash-tr.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .dash-stab.active, .dash-table td.trace, .dash-table th.sorted, .dash-table th.sorted .sort-icon { color: var(--accent); }
+  .dash-stab.active { border-bottom-color: var(--accent); }
+  .dash-controls { flex-wrap: wrap; background: #f4f5fc; }
+  .dash-search-wrap { border-radius: 8px; max-width: 100%; flex: 0 1 280px; }
+  .dash-table { min-width: 680px; }
+  .dash-table tbody tr:hover { background: #f0f1fb; }
+  .dash-table tbody tr.active-row { background: #e8e6fb; }
+  .dash-table td .sbar { background: #8377ca; }
+  .dash-pr-link { color: var(--accent); text-decoration: none; }
+  .pr-none { color: var(--muted); white-space: nowrap; font-size: 11px; }
+  #detail-panel { scroll-margin-top: 20px; }
+  .detail-header h2 { letter-spacing: -.04em; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 220px minmax(0, 1fr); }
+    .dash-charts-row { grid-template-columns: minmax(0,1fr); }
+    .dash-chart-card:first-child { border-right: 0; border-bottom: 1px solid var(--border); }
+  }
+  @media (max-width: 640px) {
+    .header { position: static; gap: 12px; flex-wrap: wrap; padding: 12px 16px; }
+    .header-status { flex-wrap: wrap; gap: 8px; }
+    .layout { display: flex; flex-direction: column; height: auto; overflow: visible; }
+    .sidebar { max-height: 290px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .main { overflow: visible; padding: 18px 14px; }
+    .stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-top { flex-wrap: wrap; gap: 8px; }
+    .dash-table-wrap { max-width: 100%; }
+    .dash-tr-chips { flex-wrap: wrap; }
+  }
 </style>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/theme.js"></script>
 </head>
-<body>
+<body class="dashboard-page">
 
 <header class="header">
   <div class="header-brand">
-    <div class="logo">⚕</div>
-    <div><h1>Healer</h1><span id="header-sub">AI Self-Healing Incident Assistant</span></div>
-    <a href="/analytics" style="margin-left:20px;padding:4px 12px;border-radius:5px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);text-decoration:none;font-size:12px;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">📊 Analytics</a>
+    <div class="logo" aria-hidden="true">
+      <span class="doctor-coat"></span>
+      <span class="doctor-face"></span>
+      <span class="doctor-stethoscope"></span>
+    </div>
+    <div><h1>Healer</h1><span id="header-sub">AI incident triage</span></div>
+    <a href="/analytics" class="btn analytics-link">Analytics</a>
   </div>
   <div class="header-status">
+    <button class="theme-toggle" type="button" data-theme-toggle>Dark mode</button>
     <div id="target-health-indicator" style="font-size:13px;color:var(--muted);">
       <span class="status-dot grey"></span>Target: checking…
     </div>
@@ -350,6 +504,7 @@
   </aside>
 
   <main class="main">
+    <h2 class="overview-title">Incident overview</h2>
     <div class="stats-bar">
       <div class="stat-card total"><div class="label">Total Incidents</div><div class="value" id="stat-total">0</div></div>
       <div class="stat-card critical"><div class="label">Critical</div><div class="value" id="stat-critical">0</div></div>
@@ -361,7 +516,7 @@
     <div class="dash-panel">
       <div class="dash-top">
         <div class="dash-top-left">
-          <h2>Incidents</h2>
+          <h2>Incident activity</h2>
           <p id="dash-total-label">Loading…</p>
         </div>
         <div class="dash-svc-btns" id="dash-svc-btns">
@@ -435,7 +590,7 @@
               <th onclick="sortDash('blast_radius')">Blast Radius <span class="sort-icon" id="si-blast_radius">⇅</span></th>
               <th onclick="sortDash('log_count')">Log Count <span class="sort-icon" id="si-log_count">⇅</span></th>
               <th onclick="sortDash('detected_at')">Detected <span class="sort-icon" id="si-detected_at">↓</span></th>
-              <th>PR</th>
+              <th>GitHub PR</th>
             </tr>
           </thead>
           <tbody id="dash-table-body">
@@ -455,7 +610,7 @@
       <div class="detail-empty">
         <div class="icon">🔍</div>
         <div>Select an incident from the sidebar</div>
-        <div style="font-size:12px;">Healer polls all services every 30s and analyses incidents automatically</div>
+        <div style="font-size:12px;">View the root cause, logs, and GitHub PR for an incident.</div>
       </div>
     </div>
   </main>
@@ -559,7 +714,7 @@ function selectService(name) {
   renderServiceTabs();
   fetchStats();
   document.getElementById('header-sub').textContent =
-    name === 'all' ? 'AI Self-Healing Incident Assistant' : `AI Self-Healing — ${name}`;
+    name === 'all' ? 'AI incident triage' : `AI Self-Healing — ${name}`;
   document.getElementById('detail-panel').innerHTML =
     `<div class="detail-empty"><div class="icon">🔍</div><div>Select an incident from the sidebar</div></div>`;
   fetchIncidents(); // re-fetch from backend with service filter applied
@@ -759,6 +914,7 @@ function selectIncident(id) {
   selectedId = id;
   renderAll();
   renderDetail(id);
+  document.getElementById('detail-panel').scrollIntoView({block: 'start'});
 }
 
 // ── Detail panel ──────────────────────────────────────────────────────────────
@@ -800,7 +956,7 @@ function renderDetail(id) {
 
     <div class="rca-box cause"><div class="label">Root Cause</div><div class="content">${esc(inc.root_cause)}</div></div>
     <div class="rca-box fix"><div class="label">Fix Suggestion</div><div class="content">${esc(inc.fix_suggestion)}</div></div>
-    ${inc.pr_description?`<div class="rca-box pr"><div class="label">PR Description</div><div class="content">${esc(inc.pr_description)}</div></div>`:''}
+    ${inc.pr_description?`<div class="rca-box pr"><div class="label">Suggested PR description</div><div class="content">${esc(inc.pr_description)}</div></div>`:''}
     ${prDetailSection(inc)}
 
     <div class="section-title" style="margin-top:20px;">
@@ -959,10 +1115,10 @@ function relTime(ts) {
 // ── Inline Dashboard ─────────────────────────────────────────────────────────
 
 const DASH_COLORS = {
-  CRITICAL: '#f85149', HIGH: '#f0883e', MEDIUM: '#d29922', LOW: '#3fb950',
+  CRITICAL: '#f85149', HIGH: '#f0883e', MEDIUM: '#d29922', LOW: '#7058c4',
 };
 const DASH_PALETTE = ['#4a90e2','#7c5cbf','#00bcd4','#e91e63','#ff9800',
-                      '#009688','#673ab7','#f44336','#4caf50','#ff5722'];
+                      '#516eb8','#673ab7','#f44336','#a158a7','#ff5722'];
 
 // Dashboard state
 let dashSvc      = 'all';
@@ -1103,7 +1259,7 @@ function renderDashCharts() {
       { label: 'CRITICAL', data: buckets.map(([,v]) => v.CRITICAL), backgroundColor: '#f8514944', borderColor: '#f85149', borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 4 },
       { label: 'HIGH',     data: buckets.map(([,v]) => v.HIGH),     backgroundColor: '#f0883e44', borderColor: '#f0883e', borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 4 },
       { label: 'MEDIUM',   data: buckets.map(([,v]) => v.MEDIUM),   backgroundColor: '#d2992244', borderColor: '#d29922', borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 4 },
-      { label: 'LOW',      data: buckets.map(([,v]) => v.LOW),      backgroundColor: '#3fb95044', borderColor: '#3fb950', borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 4 },
+      { label: 'LOW',      data: buckets.map(([,v]) => v.LOW),      backgroundColor: '#7058c444', borderColor: '#7058c4', borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 4 },
     ].filter(d => d.data.some(v => v > 0));
   }
 
@@ -1150,6 +1306,9 @@ function renderDashCharts() {
 }
 
 function makeDashChart(id, labels, datasets) {
+  const theme = getComputedStyle(document.documentElement);
+  const chartGridColor = theme.getPropertyValue('--border').trim();
+  const chartTextColor = theme.getPropertyValue('--muted').trim();
   if (dashCharts[id]) dashCharts[id].destroy();
   const canvas = document.getElementById(id);
   if (!canvas) return;
@@ -1160,11 +1319,11 @@ function makeDashChart(id, labels, datasets) {
       responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
       interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false },
-        tooltip: { backgroundColor: '#fff', borderColor: '#ddd', borderWidth: 1,
-                   titleColor: '#333', bodyColor: '#555', padding: 8 } },
+        tooltip: { backgroundColor: theme.getPropertyValue('--surface').trim(), borderColor: chartGridColor, borderWidth: 1,
+                   titleColor: theme.getPropertyValue('--text').trim(), bodyColor: chartTextColor, padding: 8 } },
       scales: {
-        x: { grid: { color: '#f0f0f0' }, ticks: { color: '#aaa', maxTicksLimit: 8, maxRotation: 0 } },
-        y: { grid: { color: '#f0f0f0' }, ticks: { color: '#aaa', precision: 0 }, beginAtZero: true },
+        x: { grid: { color: chartGridColor }, ticks: { color: chartTextColor, maxTicksLimit: 8, maxRotation: 0 } },
+        y: { grid: { color: chartGridColor }, ticks: { color: chartTextColor, precision: 0 }, beginAtZero: true },
       },
     },
   });
@@ -1208,12 +1367,11 @@ function renderDashTable() {
     const barW = Math.round((logCount / maxLogs) * 80);
     const errorStr = (inc.error_types||[]).slice(0,2).join(', ') + ((inc.error_types||[]).length > 2 ? '…' : '');
     const prHtml = inc.pr_url
-      ? `<a href="${inc.pr_url}" target="_blank" class="dash-pr-link" onclick="event.stopPropagation()">⎇ #${inc.pr_number}</a>`
-      : inc.pr_status === 'pending' ? '<span style="color:#f57f17;font-size:11px;">⏳</span>'
-      : '—';
+      ? `<a href="${inc.pr_url}" target="_blank" rel="noopener noreferrer" class="dash-pr-link pr-badge created" onclick="event.stopPropagation()">PR #${inc.pr_number}</a>`
+      : prBadge(inc) || '<span class="pr-none">No PR</span>';
 
     return `<tr class="${inc.id === selectedId ? 'active-row' : ''}" onclick="selectIncident(${inc.id})">
-      <td class="trace">${(inc.trace_id||'').slice(0,16)}</td>
+      <td class="trace">${esc((inc.trace_id||'').slice(0,16))}</td>
       <td>${esc(inc.service_name||'—')}</td>
       <td style="font-size:11px;font-family:monospace;">${esc(errorStr)}</td>
       <td><span class="dash-badge ${inc.resolved?'resolved':inc.blast_radius}">${inc.resolved?'Resolved':inc.blast_radius}</span></td>
@@ -1230,8 +1388,8 @@ function prBadge(inc) {
   const s = inc.pr_status;
   if (!s || s === 'none') return '';
   if (s === 'created') return `<span class="pr-badge created">⎇ PR #${inc.pr_number||'?'}</span>`;
-  if (s === 'pending') return `<span class="pr-badge pending">⏳ PR…</span>`;
-  if (s === 'failed')  return `<span class="pr-badge failed">✗ PR</span>`;
+  if (s === 'pending') return `<span class="pr-badge pending">Creating PR</span>`;
+  if (s === 'failed')  return `<span class="pr-badge failed">PR failed</span>`;
   return '';
 }
 
@@ -1254,8 +1412,8 @@ function prDetailSection(inc) {
     <div class="rca-box github">
       <div class="label">GitHub Pull Request</div>
       <div class="content">
-        <a href="${inc.pr_url}" target="_blank" class="pr-link">⎇ PR #${inc.pr_number} — View on GitHub</a>
-        ${inc.pr_branch ? `<br><span style="color:var(--muted);font-size:12px;">Branch: <code>${inc.pr_branch}</code></span>` : ''}
+        <a href="${inc.pr_url}" target="_blank" rel="noopener noreferrer" class="pr-link">⎇ PR #${inc.pr_number} — View on GitHub</a>
+        ${inc.pr_branch ? `<br><span style="color:var(--muted);font-size:12px;">Branch: <code>${esc(inc.pr_branch)}</code></span>` : ''}
       </div>
     </div>`;
   if (s === 'failed') return `
@@ -1275,11 +1433,23 @@ function prDetailSection(inc) {
 
 async function triggerCreatePr(id) {
   const inc = allIncidents.find(i => i.id === id);
-  if (inc) { inc.pr_status = 'pending'; renderAll(); if (selectedId === id) renderDetail(id); }
+  if (!inc || inc.pr_status === 'pending') return;
+  const previousStatus = inc.pr_status;
+  inc.pr_status = 'pending';
+  renderAll();
+  if (selectedId === id) renderDetail(id);
   try {
     const r = await fetch(`${API}/api/incidents/${id}/create-pr`, { method: 'POST' });
-    if (!r.ok) { const e = await r.json(); showSimpleToast(`PR error: ${e.detail}`); }
-  } catch(e) { showSimpleToast('Failed to start PR creation'); }
+    if (!r.ok) {
+      const error = await r.json();
+      throw new Error(error.detail || 'Failed to start PR creation');
+    }
+  } catch (error) {
+    inc.pr_status = previousStatus;
+    renderAll();
+    if (selectedId === id) renderDetail(id);
+    showSimpleToast(error.message);
+  }
 }
 
 function showPrToast(msg) {
@@ -1293,6 +1463,7 @@ function showPrToast(msg) {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener('healer:themechange', renderDashCharts);
 connect();
 setInterval(fetchStats, 30000);
 setInterval(renderAll, 30000);            // refresh relative timestamps
