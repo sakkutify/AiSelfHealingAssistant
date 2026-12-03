@@ -42,7 +42,7 @@ def parse_services() -> List[Dict[str, str]]:
       SERVICES=Orders:http://localhost:8080:https://github.com/rajeevWissen/Order,\\
                Payments:http://localhost:8081:https://github.com/rajeevWissen/Payment
 
-    Falls back to TARGET_URL (no repo) for backward compatibility.
+    Falls back to TARGET_URL and the optional TARGET_REPO.
     """
     raw = os.getenv("SERVICES", "").strip()
     if raw:
@@ -51,7 +51,8 @@ def parse_services() -> List[Dict[str, str]]:
             return services
 
     url = os.getenv("TARGET_URL", "http://localhost:8080").rstrip("/")
-    return [{"name": "Default", "url": url, "repo": None}]
+    repo = os.getenv("TARGET_REPO", "").strip().rstrip("/") or None
+    return [{"name": "Default", "url": url, "repo": repo}]
 
 
 SERVICES = parse_services()
