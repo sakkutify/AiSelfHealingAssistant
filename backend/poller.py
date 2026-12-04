@@ -1,12 +1,15 @@
 import httpx
 import hashlib
 import logging
-import os
+from datetime import datetime, timezone
 from typing import List, Dict, Optional, Tuple
 
 from db import is_log_processed, mark_logs_processed
 
 logger = logging.getLogger("healer.poller")
+
+recent_logs: Dict[str, List[Dict]] = {}
+last_success: Dict[str, str] = {}
 
 ERROR_LEVELS = {"ERROR", "WARN"}
 TRACKED_ERROR_TYPES = {
@@ -20,7 +23,7 @@ TRACKED_ERROR_TYPES = {
 }
 
 
-async def fetch_logs(base_url: str, trace_id: Optional[str] = None) -> List[Dict]:
+async def fetch_logs(base_url: str, trace_id: Optional[str] = None) -> Optional[List[Dict]]:
     url = f"{base_url}/logs"
     if trace_id:
         url += f"?trace_id={trace_id}"
@@ -29,10 +32,10 @@ async def fetch_logs(base_url: str, trace_id: Optional[str] = None) -> List[Dict
             resp = await client.get(url)
             resp.raise_for_status()
             data = resp.json()
-            return data if isinstance(data, list) else []
+            return [row for row in data if isinstance(row, dict)] if isinstance(data, list) else None
     except Exception as e:
         logger.warning(f"Failed to fetch logs from {base_url}: {e}")
-        return []
+        return None
 
 
 async def fetch_health(base_url: str) -> Dict:
@@ -75,6 +78,12 @@ async def poll_new_logs(service: Dict[str, str]) -> Tuple[List[Dict], List[str]]
     service_name = service["name"]
 
     all_logs = await fetch_logs(base_url)
+    if all_logs is None:
+        return [], []
+    last_success[service_name] = datetime.now(timezone.utc).isoformat()
+    recent_logs[service_name] = sorted(
+        all_logs, key=lambda row: str(row.get("timestamp", "")), reverse=True
+    )[:2000]
     new_logs = []
     new_hashes = []
 
