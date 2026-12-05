@@ -10,9 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,0,0&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/theme.css">
-  <link rel="stylesheet" href="/assets/codepulse.css">
-  <script src="/assets/theme.js"></script>
-  <script src="/assets/codepulse.js" defer></script>
+  <link rel="stylesheet" href="/assets/codepulse.css?v=3">
+  <script src="/assets/theme.js?v=2"></script>
+  <script src="/assets/codepulse.js?v=5" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -34,7 +34,21 @@
       <header class="topbar">
         <div class="topbar-location"><span class="muted">Workspace</span><span class="topbar-divider" aria-hidden="true">/</span><strong id="page-name">Overview</strong></div>
         <div class="actions"><span class="connection"><i id="connection-dot"></i><span id="connection-text">Connecting</span></span>
-          <button class="theme-toggle" type="button" data-theme-toggle>Dark mode</button>
+          <div class="bell-wrap">
+            <button class="bell-button" id="bell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="bell-panel">
+              <span class="ui-icon" aria-hidden="true">notifications</span>
+              <span id="bell-count" class="bell-count" aria-hidden="true" hidden></span>
+            </button>
+            <section class="bell-panel" id="bell-panel" aria-labelledby="bell-heading" hidden>
+              <header class="bell-heading">
+                <div><h2 id="bell-heading">Notifications</h2><p id="bell-summary" class="muted"></p></div>
+                <button type="button" class="bell-read" id="bell-read">Mark all read</button>
+              </header>
+              <div class="bell-items" id="bell-items"></div>
+              <footer><a data-nav href="/notifications">View all notifications <span aria-hidden="true">→</span></a></footer>
+            </section>
+          </div>
+          <button class="theme-toggle theme-icon" type="button" data-theme-toggle aria-label="Dark mode"></button>
           <button type="button" class="primary" id="poll"><span class="ui-icon" aria-hidden="true">radar</span> Run log scan</button>
         </div>
       </header>
