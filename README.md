@@ -74,14 +74,14 @@ Open the dashboard at **http://localhost:8001**
 
 ## GitHub incident reports
 
-For a single service, set these environment variables in Render or your local environment:
+The report target defaults to this repository. Set `PR_TARGET_REPO` to override it and `TARGET_URL` to point at the log source:
 
 ```dotenv
 TARGET_URL=https://hackathonps.onrender.com
 PR_TARGET_REPO=https://github.com/sakkutify/AiSelfHealingAssistant
 ```
 
-Set `GITHUB_TOKEN` as a secret for a GitHub credential with Contents and Pull requests write access to the target repository. For multiple services, include a GitHub repository in each applicable `SERVICES` entry. Set a separate strong `PR_OPERATOR_TOKEN` as a secret. An operator enters this key when approving a report. The GitHub credential stays on the server.
+Set `GITHUB_TOKEN` as a secret for a GitHub credential with Contents and Pull requests write access to the target repository. Set a separate strong `PR_OPERATOR_TOKEN` as a secret. An operator enters this key when approving a report. The GitHub credential stays on the server.
 
 Dr. CodePulse creates a PR with a Markdown incident report and suggested remediation. Use write credentials only on a deployment with access restricted to trusted operators.
 
