@@ -20,6 +20,15 @@ let hasConnected = false;
 const liveSeen = new Set();
 const pendingLive = new Map();
 const incidentLimit = 200;
+
+function renderHTML(target, markup) {
+  target.replaceChildren(DOMPurify.sanitize(markup, {
+    USE_PROFILES: {html:true},
+    RETURN_DOM_FRAGMENT: true,
+    ADD_ATTR: ['target'],
+    FORBID_TAGS: ['iframe','style']
+  }));
+}
 let heroFrame = 0;
 
 const html = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -199,7 +208,7 @@ async function analytics(params) {
   const latest = timeline.at(-1)?.hour;
   const period = Math.min(Number(hours) || 24, 24);
   const hoursByKey = new Map(timeline.map(point => [point.hour, point]));
-  const anchor = latest ? Date.parse(latest + ':00:00Z') : NaN;
+  const anchor = latest ? Date.parse(latest + ':00:00Z') : Number.NaN;
   const visible = Number.isFinite(anchor) ? Array.from({length:period}, (_,index) => {
     const hour = new Date(anchor - (period - index - 1) * 3600000).toISOString().slice(0,13);
     return hoursByKey.get(hour) || {hour,total:0};
@@ -248,7 +257,7 @@ function renderBell() {
   document.querySelector('#bell-summary').textContent = unread ? `${unread} unread` : 'You’re all caught up';
   readAll.disabled = unread === 0;
   const groups = groupAlerts(incidents).slice(0,6);
-  document.querySelector('#bell-items').innerHTML = groups.length ? groups.map(group => {
+  const markup = groups.length ? groups.map(group => {
     const incident = group.recent;
     const title = pretty(errors(incident).at(0) || 'Incident');
     return `<a data-nav class="bell-item${group.last > readThrough ? ' unread' : ''}" href="${incidentURL(incident)}">
@@ -259,6 +268,7 @@ function renderBell() {
       ${badge(incident.blast_radius)}
     </a>`;
   }).join('') : empty('No notifications yet.');
+  renderHTML(document.querySelector('#bell-items'), markup);
 }
 
 function setBellOpen(open) {
@@ -310,14 +320,19 @@ async function render(animate = false) {
     else if (path === '/pull-requests') markup = await pullRequests(params);
     else markup = overview();
     if (current !== generation) return;
-    main.innerHTML = markup;
+    renderHTML(main, markup);
     updateHeroScroll();
     if (animate) {
       main.classList.remove('enter');
       requestAnimationFrame(() => main.classList.add('enter'));
     }
   } catch (error) {
-    if (current === generation) main.innerHTML = `<p class="error-state">${html(error.message)}</p>`;
+    if (current === generation) {
+      const message = document.createElement('p');
+      message.className = 'error-state';
+      message.textContent = error.message;
+      main.replaceChildren(message);
+    }
   }
 }
 
@@ -326,7 +341,7 @@ function updateHeroScroll() {
   if (!stage) return;
   const hero = stage.querySelector('.diagnostics-hero');
   const travel = stage.offsetHeight - hero.offsetHeight;
-  const stickyTop = parseFloat(getComputedStyle(hero).top) || 0;
+  const stickyTop = Number.parseFloat(getComputedStyle(hero).top) || 0;
   const progress = travel > 0
     ? Math.min(1, Math.max(0, (stickyTop - stage.getBoundingClientRect().top) / travel))
     : 0;
@@ -348,7 +363,7 @@ function navigate(url) {
   setBellOpen(false);
   history.pushState({}, '', url);
   window.scrollTo(0, 0);
-  render(true);
+  void render(true);
 }
 
 async function refresh() {
@@ -486,7 +501,7 @@ scan.addEventListener('click', async () => {
   } catch (error) { showNotice(error.message); }
   finally { setTimeout(() => {scan.disabled = false;},1500); }
 });
-window.addEventListener('popstate', () => { setBellOpen(false); render(); });
+window.addEventListener('popstate', () => { setBellOpen(false); void render(); });
 window.addEventListener('scroll', scheduleHeroScroll, {passive:true});
 window.addEventListener('resize', scheduleHeroScroll);
 refresh().then(() => render(true)).catch(error => { main.textContent = error.message; });
