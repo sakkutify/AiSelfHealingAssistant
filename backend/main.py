@@ -1,5 +1,6 @@
 import asyncio
 import json
+import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -9,7 +10,7 @@ from typing import List, Optional, Set
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Header, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -28,6 +29,13 @@ logging.basicConfig(
 logger = logging.getLogger("healer.main")
 
 POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL", "30"))
+PR_OPERATOR_TOKEN = os.getenv("PR_OPERATOR_TOKEN", "")
+PR_TARGET_REPO = (
+    os.getenv("PR_TARGET_REPO", "").strip()
+    or "https://github.com/sakkutify/drcodepulse"
+)
+pr_jobs: Set[int] = set()
+poll_lock = asyncio.Lock()
 
 # ── WebSocket connection manager ──────────────────────────────────────────────
 
@@ -72,8 +80,14 @@ async def polling_loop():
 
 async def run_poll_cycle():
     """Poll every configured service and analyse new logs."""
-    for service in SERVICES:
-        await _poll_service(service)
+    if poll_lock.locked():
+        return
+    async with poll_lock:
+        for service in SERVICES:
+            try:
+                await _poll_service(service)
+            except Exception:
+                logger.exception("Polling failed for %s", service["name"])
 
 
 async def _poll_service(service: dict):
@@ -99,7 +113,7 @@ async def _poll_service(service: dict):
         logger.info(f"[{service_name}] Incident-worthy trace={trace_id} logs={len(logs)}")
 
         try:
-            rca = ai_engine.analyze_logs(logs)
+            rca = await asyncio.to_thread(ai_engine.analyze_logs, logs)
         except Exception as e:
             logger.error(f"[{service_name}] RCA failed trace={trace_id}: {e}")
             continue
@@ -131,17 +145,18 @@ async def _poll_service(service: dict):
         if WEBHOOK_URL and incident_data["blast_radius"] in WEBHOOK_SEVERITIES:
             asyncio.create_task(webhook.send(WEBHOOK_URL, incident_data))
 
-        # Auto-create PR if AI decided it's needed and service has a repo configured
-        if rca.get("needs_pr") and service.get("repo") and GITHUB_TOKEN:
-            asyncio.create_task(
-                _create_pr_for_incident(incident_id, incident_data, service["repo"])
-            )
 
 
 async def _create_pr_for_incident(incident_id: int, incident_data: dict, repo_url: str):
     """Create a GitHub PR and broadcast the result."""
     logger.info(f"Creating PR for incident #{incident_id} → {repo_url}")
-    result = await github_client.create_pr(GITHUB_TOKEN, repo_url, incident_data)
+    try:
+        result = await github_client.create_pr(GITHUB_TOKEN, repo_url, incident_data)
+    except Exception:
+        logger.exception("GitHub request failed for incident %s", incident_id)
+        result = {"pr_status": "failed", "error": "GitHub request failed"}
+    finally:
+        pr_jobs.discard(incident_id)
 
     db.update_incident_pr(
         incident_id,
@@ -179,7 +194,7 @@ async def lifespan(app: FastAPI):
         pass
 
 
-app = FastAPI(title="Healer — AI Self-Healing Incident Assistant", lifespan=lifespan)
+app = FastAPI(title="Dr. CodePulse — AI Log Diagnostics", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -200,6 +215,7 @@ async def list_services():
             "name": svc["name"],
             "url": svc["url"],
             "health": health,
+            "last_success": poller.last_success.get(svc["name"]),
         })
     return results
 
@@ -230,20 +246,74 @@ async def resolve_incident(incident_id: int):
     return {"ok": True}
 
 
-@app.post("/api/incidents/{incident_id}/create-pr")
-async def manual_create_pr(incident_id: int):
-    """Manually trigger PR creation for an incident."""
-    inc = db.get_incident_by_id(incident_id)
-    if not inc:
+def missing_pr_settings() -> List[str]:
+    return [name for name, value in (
+        ("GITHUB_TOKEN", GITHUB_TOKEN),
+        ("PR_OPERATOR_TOKEN", PR_OPERATOR_TOKEN),
+    ) if not value]
+
+
+@app.get("/api/logs")
+async def list_logs(
+    service: Optional[str] = None,
+    trace_id: Optional[str] = None,
+    level: Optional[str] = None,
+    q: str = Query("", max_length=200),
+    limit: int = Query(200, ge=1, le=500),
+):
+    query = q.casefold()
+    rows = [
+        {**row, "source_service": name}
+        for name, logs in poller.recent_logs.items()
+        if not service or service == name
+        for row in logs
+        if (not trace_id or row.get("trace_id") == trace_id)
+        and (not level or str(row.get("level", "")).upper() == level.upper())
+        and (not query or any(query in str(row.get(key, "")).casefold()
+                              for key in ("message", "error_type", "trace_id", "service")))
+    ]
+    rows.sort(key=lambda row: str(row.get("timestamp", "")), reverse=True)
+    return {"logs": rows[:limit], "matched": len(rows)}
+
+
+@app.get("/api/incidents/{incident_id}/pr-preview")
+async def preview_incident_pr(incident_id: int):
+    incident = db.get_incident_by_id(incident_id)
+    if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
+    missing = missing_pr_settings()
+    return {
+        "repo": PR_TARGET_REPO,
+        "pr_status": incident["pr_status"],
+        "pr_url": incident["pr_url"],
+        "pr_number": incident["pr_number"],
+        "title": github_client.incident_title(incident),
+        "report": github_client.incident_report(incident),
+        "enabled": not missing,
+        "missing_settings": missing,
+        "pending": incident_id in pr_jobs,
+    }
 
-    svc = next((s for s in SERVICES if s["name"] == inc["service_name"]), None)
-    if not svc or not svc.get("repo"):
-        raise HTTPException(status_code=400, detail="No GitHub repo configured for this service")
-    if not GITHUB_TOKEN:
-        raise HTTPException(status_code=400, detail="GITHUB_TOKEN not configured")
 
-    asyncio.create_task(_create_pr_for_incident(incident_id, inc, svc["repo"]))
+@app.post("/api/incidents/{incident_id}/create-pr", status_code=202)
+async def manual_create_pr(incident_id: int, x_pr_operator_token: Optional[str] = Header(None)):
+    """Create a report PR after explicit approval by a trusted operator."""
+    missing = missing_pr_settings()
+    if missing:
+        raise HTTPException(status_code=503, detail=f"PR creation requires {', '.join(missing)}")
+    if not x_pr_operator_token or not hmac.compare_digest(
+        x_pr_operator_token.encode(), PR_OPERATOR_TOKEN.encode()
+    ):
+        raise HTTPException(status_code=403, detail="A valid operator key is required")
+
+    incident = db.get_incident_by_id(incident_id)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    if incident["pr_status"] == "created" or incident_id in pr_jobs:
+        raise HTTPException(status_code=409, detail="A PR already exists or is being created")
+
+    pr_jobs.add(incident_id)
+    asyncio.create_task(_create_pr_for_incident(incident_id, incident, PR_TARGET_REPO))
     return {"ok": True, "message": "PR creation started"}
 
 
@@ -320,12 +390,15 @@ async def analytics(service: Optional[str] = None, hours: Optional[int] = None):
 
     for inc in incidents:
         blast = inc.get("blast_radius", "LOW")
+        if blast not in ("CRITICAL", "HIGH", "MEDIUM", "LOW"):
+            blast = "LOW"
         by_blast[blast] += 1
         by_service[inc.get("service_name", "Unknown")] += 1
         by_pr[inc.get("pr_status") or "none"] += 1
 
         for et in (inc.get("error_types") or []):
-            by_error[et] += 1
+            if et and et.upper() != "NONE":
+                by_error[et] += 1
 
         for log in (inc.get("raw_logs") or []):
             lvl = log.get("level", "INFO")
@@ -358,14 +431,6 @@ async def analytics(service: Optional[str] = None, hours: Optional[int] = None):
     }
 
 
-@app.get("/analytics")
-async def serve_analytics():
-    path = os.path.join(FRONTEND_DIR, "analytics.html")
-    if os.path.exists(path):
-        return FileResponse(path)
-    return JSONResponse({"error": "analytics.html not found"})
-
-
 # ── WebSocket ─────────────────────────────────────────────────────────────────
 
 @app.websocket("/ws")
@@ -385,6 +450,8 @@ async def websocket_endpoint(websocket: WebSocket):
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket)
 
 
@@ -396,6 +463,12 @@ if os.path.isdir(ASSETS_DIR):
     app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
 
 @app.get("/")
+@app.get("/incidents")
+@app.get("/incidents/{incident_id:int}")
+@app.get("/logs")
+@app.get("/analytics")
+@app.get("/notifications")
+@app.get("/pull-requests")
 async def serve_dashboard():
     index = os.path.join(FRONTEND_DIR, "index.html")
     if os.path.exists(index):
