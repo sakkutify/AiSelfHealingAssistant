@@ -147,7 +147,7 @@ main.enter { animation:enter .22s ease-out; }
 /* Workspace composition */
 :root { --surface-shadow:0 2px 4px #25235808, 0 12px 28px #4a3d7c0a; }
 :root[data-theme="dark"] { --surface-shadow:0 3px 12px #08050f45; }
-.ui-icon { font-family:'Material Symbols Rounded'; font-weight:400; font-style:normal; font-size:20px; line-height:1; display:inline-flex; font-feature-settings:'liga'; -webkit-font-smoothing:antialiased; }
+.ui-icon { font-family:'Material Symbols Rounded',sans-serif; font-weight:400; font-style:normal; font-size:20px; line-height:1; display:inline-flex; font-feature-settings:'liga'; -webkit-font-smoothing:antialiased; }
 .shell { grid-template-columns:244px minmax(0,1fr); }
 .rail { background:linear-gradient(155deg,#24203b 0%,#19162c 60%,#201936 100%); padding:25px 16px; }
 .brand { margin-bottom:27px; padding-bottom:23px; border-bottom:1px solid #ffffff16; }
