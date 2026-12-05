@@ -30,7 +30,10 @@ logger = logging.getLogger("healer.main")
 
 POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL", "30"))
 PR_OPERATOR_TOKEN = os.getenv("PR_OPERATOR_TOKEN", "")
-PR_TARGET_REPO = os.getenv("PR_TARGET_REPO", "").strip()
+PR_TARGET_REPO = (
+    os.getenv("PR_TARGET_REPO", "").strip()
+    or "https://github.com/sakkutify/AiSelfHealingAssistant"
+)
 pr_jobs: Set[int] = set()
 poll_lock = asyncio.Lock()
 
@@ -243,9 +246,11 @@ async def resolve_incident(incident_id: int):
     return {"ok": True}
 
 
-def incident_repo(incident: dict) -> Optional[str]:
-    service = next((item for item in SERVICES if item["name"] == incident["service_name"]), None)
-    return PR_TARGET_REPO or (service or {}).get("repo")
+def missing_pr_settings() -> List[str]:
+    return [name for name, value in (
+        ("GITHUB_TOKEN", GITHUB_TOKEN),
+        ("PR_OPERATOR_TOKEN", PR_OPERATOR_TOKEN),
+    ) if not value]
 
 
 @app.get("/api/logs")
@@ -276,14 +281,16 @@ async def preview_incident_pr(incident_id: int):
     incident = db.get_incident_by_id(incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
+    missing = missing_pr_settings()
     return {
-        "repo": incident_repo(incident),
+        "repo": PR_TARGET_REPO,
         "pr_status": incident["pr_status"],
         "pr_url": incident["pr_url"],
         "pr_number": incident["pr_number"],
         "title": github_client.incident_title(incident),
         "report": github_client.incident_report(incident),
-        "enabled": bool(PR_OPERATOR_TOKEN and GITHUB_TOKEN and incident_repo(incident)),
+        "enabled": not missing,
+        "missing_settings": missing,
         "pending": incident_id in pr_jobs,
     }
 
@@ -291,8 +298,9 @@ async def preview_incident_pr(incident_id: int):
 @app.post("/api/incidents/{incident_id}/create-pr", status_code=202)
 async def manual_create_pr(incident_id: int, x_pr_operator_token: Optional[str] = Header(None)):
     """Create a report PR after explicit approval by a trusted operator."""
-    if not PR_OPERATOR_TOKEN or not GITHUB_TOKEN:
-        raise HTTPException(status_code=503, detail="PR creation is not configured")
+    missing = missing_pr_settings()
+    if missing:
+        raise HTTPException(status_code=503, detail=f"PR creation requires {', '.join(missing)}")
     if not x_pr_operator_token or not hmac.compare_digest(
         x_pr_operator_token.encode(), PR_OPERATOR_TOKEN.encode()
     ):
@@ -301,14 +309,11 @@ async def manual_create_pr(incident_id: int, x_pr_operator_token: Optional[str] 
     incident = db.get_incident_by_id(incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
-    repo = incident_repo(incident)
-    if not repo:
-        raise HTTPException(status_code=400, detail="No GitHub repo configured for this service")
     if incident["pr_status"] == "created" or incident_id in pr_jobs:
         raise HTTPException(status_code=409, detail="A PR already exists or is being created")
 
     pr_jobs.add(incident_id)
-    asyncio.create_task(_create_pr_for_incident(incident_id, incident, repo))
+    asyncio.create_task(_create_pr_for_incident(incident_id, incident, PR_TARGET_REPO))
     return {"ok": True, "message": "PR creation started"}
 
 
