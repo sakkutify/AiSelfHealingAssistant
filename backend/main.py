@@ -35,7 +35,14 @@ PR_TARGET_REPO = (
     or "https://github.com/sakkutify/drcodepulse"
 )
 pr_jobs: Set[int] = set()
+background_jobs: Set[asyncio.Task] = set()
 poll_lock = asyncio.Lock()
+
+def start_background(coro):
+    task = asyncio.create_task(coro)
+    background_jobs.add(task)
+    task.add_done_callback(background_jobs.discard)
+
 
 # ── WebSocket connection manager ──────────────────────────────────────────────
 
@@ -143,7 +150,7 @@ async def _poll_service(service: dict):
 
         # Fire webhook for CRITICAL / HIGH (or whatever WEBHOOK_SEVERITIES specifies)
         if WEBHOOK_URL and incident_data["blast_radius"] in WEBHOOK_SEVERITIES:
-            asyncio.create_task(webhook.send(WEBHOOK_URL, incident_data))
+            start_background(webhook.send(WEBHOOK_URL, incident_data))
 
 
 
@@ -313,7 +320,7 @@ async def manual_create_pr(incident_id: int, x_pr_operator_token: Optional[str] 
         raise HTTPException(status_code=409, detail="A PR already exists or is being created")
 
     pr_jobs.add(incident_id)
-    asyncio.create_task(_create_pr_for_incident(incident_id, incident, PR_TARGET_REPO))
+    start_background(_create_pr_for_incident(incident_id, incident, PR_TARGET_REPO))
     return {"ok": True, "message": "PR creation started"}
 
 
@@ -345,7 +352,7 @@ async def inventory(service: Optional[str] = None):
 
 @app.post("/api/analyze-now")
 async def analyze_now():
-    asyncio.create_task(run_poll_cycle())
+    start_background(run_poll_cycle())
     return {"ok": True, "message": f"Polling {len(SERVICES)} service(s)"}
 
 
@@ -469,7 +476,7 @@ if os.path.isdir(ASSETS_DIR):
 @app.get("/analytics")
 @app.get("/notifications")
 @app.get("/pull-requests")
-async def serve_dashboard():
+async def serve_dashboard(incident_id: Optional[int] = None):
     index = os.path.join(FRONTEND_DIR, "index.html")
     if os.path.exists(index):
         return FileResponse(index)
