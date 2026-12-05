@@ -8,7 +8,13 @@
   function apply(theme) {
     root.dataset.theme = theme;
     const button = document.querySelector('[data-theme-toggle]');
-    if (button) button.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+    if (!button) return;
+    const name = theme === 'dark' ? 'Light mode' : 'Dark mode';
+    if (button.classList.contains('theme-icon')) {
+      button.setAttribute('aria-label', name);
+    } else {
+      button.textContent = name;
+    }
   }
 
   apply(saved === 'light' || saved === 'dark' ? saved : preference.matches ? 'dark' : 'light');
