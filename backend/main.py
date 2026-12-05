@@ -32,7 +32,7 @@ POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL", "30"))
 PR_OPERATOR_TOKEN = os.getenv("PR_OPERATOR_TOKEN", "")
 PR_TARGET_REPO = (
     os.getenv("PR_TARGET_REPO", "").strip()
-    or "https://github.com/sakkutify/Dr-Code-Pulse-AiSelfHealingAssistant"
+    or "https://github.com/sakkutify/drcodepulse"
 )
 pr_jobs: Set[int] = set()
 poll_lock = asyncio.Lock()
