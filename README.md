@@ -1,4 +1,4 @@
-# Dr. Code Pulse - AiSelfHealingAssistant
+# Dr. CodePulse
 
 Automatically detects, analyses, and explains incidents from a Spring Boot e-commerce backend using Claude AI.
 
@@ -78,7 +78,7 @@ The report target defaults to this repository. Set `PR_TARGET_REPO` to override 
 
 ```dotenv
 TARGET_URL=https://hackathonps.onrender.com
-PR_TARGET_REPO=https://github.com/sakkutify/Dr-Code-Pulse-AiSelfHealingAssistant
+PR_TARGET_REPO=https://github.com/sakkutify/drcodepulse
 ```
 
 Set `GITHUB_TOKEN` as a secret for a GitHub credential with Contents and Pull requests write access to the target repository. Set a separate strong `PR_OPERATOR_TOKEN` as a secret. An operator enters this key when approving a report. The GitHub credential stays on the server.
