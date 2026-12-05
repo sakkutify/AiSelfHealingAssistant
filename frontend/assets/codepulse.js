@@ -42,8 +42,8 @@ const badge = value => `<span class="pill ${String(value).toLowerCase().replace(
 const href = (path, params) => `${path}?${new URLSearchParams(Object.entries(params).filter(([,v]) => v)).toString()}`;
 const incidentURL = incident => `/incidents/${Number(incident.id)}`;
 const traceURL = (trace, service) => href('/logs', {trace_id:trace, service});
-const heading = (title, description = '', hero = false) =>
-  `<header class="page-head${hero ? ' hero' : ''}"><h1>${html(title)}</h1>${description ? `<p>${html(description)}</p>` : ''}</header>`;
+const heading = (title, description = '') =>
+  `<header class="page-head"><h1>${html(title)}</h1>${description ? `<p>${html(description)}</p>` : ''}</header>`;
 const empty = text => `<p class="empty">${html(text)}</p>`;
 const panel = (title, content, action = '') =>
   `<section class="panel"><header><h2>${html(title)}</h2>${action}</header>${content}</section>`;
@@ -71,7 +71,12 @@ function table(columns, rows, message) {
 }
 
 function cards(items) {
-  return `<div class="cards">${items.map(([label,value]) => `<div class="card"><small>${html(label)}</small><strong>${html(value)}</strong></div>`).join('')}</div>`;
+  return `<dl class="cards">${items.map(([label, value, icon]) => `<div class="card">
+    <dt>${html(label)}</dt>
+    <dd><span class="card-value">${html(value)}</span>
+      ${icon ? `<span class="card-icon ui-icon" aria-hidden="true">${html(icon)}</span>` : ''}
+    </dd>
+  </div>`).join('')}</dl>`;
 }
 
 function servicesSelect(current) {
@@ -104,16 +109,20 @@ function overview() {
         <div class="hero-front"></div>
       </div>
       <div class="hero-copy">
-      <p class="hero-eyebrow"><span aria-hidden="true"></span>${html(serviceName)}</p>
-      <h1>Diagnostics overview</h1>
-      <p class="hero-status">${html(status)}</p>
-        <div class="hero-actions">${link('/incidents','Explore incidents')} ${link('/logs','Open log explorer')}</div>
+        <p class="hero-eyebrow"><span aria-hidden="true"></span>${html(serviceName)}</p>
+        <h1>Diagnostics <span>overview</span></h1>
+        <p class="hero-status">${html(status)}</p>
+        <div class="hero-actions">
+          <a href="/incidents" data-nav>Explore incidents <span aria-hidden="true">↗</span></a>
+          ${link('/logs','Open log explorer')}
+        </div>
       </div>
-      <div class="hero-scroll-cue" aria-hidden="true"><span>Scroll</span><span>↓</span></div>
     </section>
   </div>`;
-  const metrics = cards([['Open incidents', stats.open_incidents ?? 0], ['Critical', bySeverity.CRITICAL ?? 0],
-    ['High severity', bySeverity.HIGH ?? 0], ['Services online', `${healthy}/${serviceCount}`]]);
+  const metrics = cards([['Open incidents', stats.open_incidents ?? 0, 'emergency'],
+    ['Critical', bySeverity.CRITICAL ?? 0, 'warning'],
+    ['High severity', bySeverity.HIGH ?? 0, 'priority_high'],
+    ['Services online', `${healthy}/${serviceCount}`, 'monitor_heart']]);
   const recent = incidents.slice(0,6).map(i => `<a class="incident-feed-item" href="${incidentURL(i)}" data-nav>
     <span class="event-dot ${html(String(i.blast_radius).toLowerCase())}" aria-hidden="true"></span>
     <span><strong>${html(pretty(errors(i).at(0) || 'Incident'))}</strong><small>${html(i.trace_id)} · ${date(i.detected_at)}</small></span>
@@ -337,18 +346,14 @@ async function render(animate = false) {
 }
 
 function updateHeroScroll() {
-  const stage = main.querySelector('.hero-stage');
-  if (!stage) return;
-  const hero = stage.querySelector('.diagnostics-hero');
-  const travel = stage.offsetHeight - hero.offsetHeight;
-  const stickyTop = Number.parseFloat(getComputedStyle(hero).top) || 0;
-  const progress = travel > 0
-    ? Math.min(1, Math.max(0, (stickyTop - stage.getBoundingClientRect().top) / travel))
-    : 0;
+  const hero = main.querySelector('.diagnostics-hero');
+  if (!hero) return;
+  const availableScroll = document.documentElement.scrollHeight - innerHeight;
+  const travel = Math.max(1, Math.min(190, availableScroll));
+  const progress = Math.min(1, Math.max(0, scrollY / travel));
   const eased = progress * progress * (3 - 2 * progress);
-  hero.style.setProperty('--doctor-x', `${79 - 29 * eased}%`);
+  hero.style.setProperty('--doctor-shift', `${eased * 100}%`);
   hero.dataset.doctorPose = progress >= .55 ? 'front' : 'angle';
-  hero.style.setProperty('--cue-opacity', 1 - Math.min(1, progress * 2.5));
 }
 
 function scheduleHeroScroll() {
